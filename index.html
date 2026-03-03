@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yacht Dice Game</title>
+    <!-- Tailwind CSS untuk UI yang rapi dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Animasi kocok dadu */
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-5deg); }
+            20% { transform: translate(-3px, 0px) rotate(5deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(5deg); }
+            50% { transform: translate(-1px, 2px) rotate(-5deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-5deg); }
+            80% { transform: translate(-1px, -1px) rotate(5deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-5deg); }
+        }
+        .rolling {
+            animation: shake 0.4s;
+            animation-iteration-count: infinite;
+        }
+        
+        /* Desain titik dadu */
+        .dice {
+            display: grid;
+            grid-template-areas:
+                "a . c"
+                "e g f"
+                "d . b";
+            width: 60px;
+            height: 60px;
+            background-color: white;
+            border-radius: 12px;
+            padding: 8px;
+            box-shadow: inset 0 3px white, inset 0 -3px #ccc, 0 4px 6px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: 2px solid transparent;
+            box-shadow: 0 6px 0 #cbd5e1, 0 8px 10px rgba(0,0,0,0.15);
+            margin-bottom: 6px;
+        }
+        @media (max-width: 640px) {
+            .dice { width: 50px; height: 50px; padding: 6px; box-shadow: 0 4px 0 #cbd5e1, 0 5px 8px rgba(0,0,0,0.15); margin-bottom: 4px; }
+        }
+        .dice.held {
+            border-color: #ef4444; /* red-500 */
+            transform: translateY(4px);
+            box-shadow: inset 0 3px white, inset 0 -1px #ccc, 0 2px 0 #fca5a5, 0 3px 5px rgba(0,0,0,0.1);
+            background-color: #fef2f2;
+            margin-bottom: 2px;
+        }
+        @media (max-width: 640px) {
+            .dice.held { transform: translateY(2px); margin-bottom: 2px; box-shadow: inset 0 2px white, inset 0 -1px #ccc, 0 1px 0 #fca5a5, 0 2px 3px rgba(0,0,0,0.1); }
+        }
+        .dice:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #cbd5e1, 0 10px 12px rgba(0,0,0,0.2);
+        }
+        .dice.held:hover:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: inset 0 3px white, inset 0 -1px #ccc, 0 2px 0 #fca5a5, 0 3px 5px rgba(0,0,0,0.1);
+        }
+        
+        .dot {
+            display: block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #1f2937;
+            align-self: center;
+            justify-self: center;
+        }
+        @media (max-width: 640px) {
+            .dot { width: 8px; height: 8px; }
+        }
+        
+        /* Posisi titik dadu */
+        [data-value="1"] .dot:nth-child(1) { grid-area: g; }
+        
+        [data-value="2"] .dot:nth-child(1) { grid-area: a; }
+        [data-value="2"] .dot:nth-child(2) { grid-area: b; }
+        
+        [data-value="3"] .dot:nth-child(1) { grid-area: a; }
+        [data-value="3"] .dot:nth-child(2) { grid-area: g; }
+        [data-value="3"] .dot:nth-child(3) { grid-area: b; }
+        
+        [data-value="4"] .dot:nth-child(1) { grid-area: a; }
+        [data-value="4"] .dot:nth-child(2) { grid-area: c; }
+        [data-value="4"] .dot:nth-child(3) { grid-area: d; }
+        [data-value="4"] .dot:nth-child(4) { grid-area: b; }
+        
+        [data-value="5"] .dot:nth-child(1) { grid-area: a; }
+        [data-value="5"] .dot:nth-child(2) { grid-area: c; }
+        [data-value="5"] .dot:nth-child(3) { grid-area: d; }
+        [data-value="5"] .dot:nth-child(4) { grid-area: b; }
+        [data-value="5"] .dot:nth-child(5) { grid-area: g; }
+        
+        [data-value="6"] .dot:nth-child(1) { grid-area: a; }
+        [data-value="6"] .dot:nth-child(2) { grid-area: c; }
+        [data-value="6"] .dot:nth-child(3) { grid-area: e; }
+        [data-value="6"] .dot:nth-child(4) { grid-area: f; }
+        [data-value="6"] .dot:nth-child(5) { grid-area: d; }
+        [data-value="6"] .dot:nth-child(6) { grid-area: b; }
+
+        /* Scrollbar kustom */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .score-cell { transition: background-color 0.2s; }
+        .score-cell:hover.cursor-pointer { background-color: #e2e8f0; }
+        
+        .modal-enter { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        
+        /* Utility animasi tombol */
+        .btn-hover { transition: all 0.2s; }
+        .btn-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        .btn-hover:active { transform: translateY(1px); box-shadow: none; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 to-slate-200 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- HEADER -->
+    <header class="bg-gradient-to-r from-blue-700 to-indigo-800 text-white p-4 shadow-lg flex justify-between items-center border-b border-indigo-900/50">
+        <h1 class="text-2xl font-bold flex items-center gap-2 drop-shadow-md">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+            Yacht Dice
+        </h1>
+        <button onclick="toggleModal('howToPlayModal')" class="bg-white/20 hover:bg-white/30 backdrop-blur-sm border border-white/30 px-4 py-2 rounded-xl font-semibold transition text-sm sm:text-base">
+            Cara Bermain
+        </button>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-grow flex flex-col items-center p-4 sm:p-6 w-full max-w-5xl mx-auto">
+        
+        <!-- MENU AWAL -->
+        <div id="menuScreen" class="w-full max-w-md bg-white/90 backdrop-blur-md p-8 rounded-3xl shadow-2xl mt-10 text-center modal-enter border border-white">
+            <h2 class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-indigo-700 mb-6 drop-shadow-sm">Mulai Permainan</h2>
+            <div class="space-y-4">
+                <button onclick="startGame('pve')" class="btn-hover w-full bg-gradient-to-r from-indigo-500 to-indigo-700 text-white py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-3 border border-indigo-400/50 shadow-md">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                    Main Lawan Bot
+                </button>
+                <button onclick="startGame('pvp')" class="btn-hover w-full bg-gradient-to-r from-emerald-500 to-emerald-700 text-white py-4 rounded-2xl font-bold text-lg flex items-center justify-center gap-3 border border-emerald-400/50 shadow-md">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                    Main dengan Teman (PvP)
+                </button>
+            </div>
+        </div>
+
+        <!-- AREA PERMAINAN -->
+        <div id="gameScreen" class="w-full hidden flex-col lg:flex-row gap-6 h-full modal-enter mb-6">
+            
+            <!-- Area Dadu & Kontrol (Kiri) -->
+            <div class="flex-1 bg-white/90 backdrop-blur-md p-4 sm:p-6 rounded-3xl shadow-xl flex flex-col border border-white">
+                
+                <div class="flex justify-between items-center mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-100 shadow-sm">
+                    <div>
+                        <p class="text-xs text-slate-500 font-bold uppercase tracking-widest mb-1">Giliran</p>
+                        <h2 id="turnIndicator" class="text-2xl font-extrabold text-blue-600 drop-shadow-sm">Pemain 1</h2>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs text-slate-500 font-bold uppercase tracking-widest mb-1">Sisa Kocokan</p>
+                        <h2 id="rollsLeft" class="text-2xl font-extrabold text-slate-800 bg-slate-200 px-3 py-1 rounded-lg inline-block shadow-inner border border-slate-300">3</h2>
+                    </div>
+                </div>
+
+                <!-- Wadah Dadu -->
+                <div class="bg-gradient-to-b from-slate-50 to-slate-100 p-6 rounded-2xl mb-6 flex-grow flex flex-col justify-center items-center border border-slate-200 shadow-inner">
+                    <p class="text-sm font-medium text-slate-500 mb-6 text-center bg-white px-4 py-1.5 rounded-full shadow-sm">Klik dadu untuk Menahan/Melepas</p>
+                    <div id="diceContainer" class="flex flex-wrap justify-center gap-4 sm:gap-6 mb-4">
+                        <!-- Dadu digenerate via JS -->
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi -->
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button id="rollBtn" onclick="rollDice()" class="btn-hover flex-1 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 disabled:from-slate-400 disabled:to-slate-500 text-white py-4 px-6 rounded-2xl font-bold text-lg shadow-lg border border-blue-500/50">
+                        Kocok Dadu!
+                    </button>
+                    <button onclick="resetGamePrompt()" class="btn-hover bg-white hover:bg-red-50 text-red-600 border-2 border-red-100 hover:border-red-200 py-4 px-6 rounded-2xl font-bold transition flex items-center justify-center gap-2 shadow-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                        Keluar
+                    </button>
+                </div>
+                <div id="botStatus" class="mt-4 text-center text-indigo-600 font-bold animate-pulse hidden bg-indigo-50 py-2 rounded-xl border border-indigo-100">
+                    Bot sedang berpikir...
+                </div>
+            </div>
+
+            <!-- Area Papan Skor (Kanan) -->
+            <div class="w-full lg:w-[450px] bg-white/90 backdrop-blur-md rounded-3xl shadow-xl border border-white flex flex-col overflow-hidden">
+                <div class="bg-gradient-to-r from-slate-800 to-slate-900 text-white p-5 text-center shadow-md z-10">
+                    <h2 class="text-xl font-extrabold tracking-wide">Papan Skor</h2>
+                </div>
+                <div class="overflow-x-auto p-0 flex-grow">
+                    <table class="w-full text-sm text-left border-collapse">
+                        <thead class="text-xs uppercase bg-slate-100 text-slate-600 sticky top-0 shadow-sm">
+                            <tr>
+                                <th class="px-4 py-3 border-r border-slate-200 w-1/2">Kategori</th>
+                                <th id="p1Header" class="px-4 py-3 text-center border-r border-slate-200 w-1/4">Pemain 1</th>
+                                <th id="p2Header" class="px-4 py-3 text-center w-1/4">Bot</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scoreTableBody" class="divide-y divide-slate-200">
+                            <!-- Diisi oleh JS -->
+                        </tbody>
+                        <tfoot class="bg-slate-50 font-bold border-t-4 border-slate-300">
+                            <tr>
+                                <td class="px-4 py-4 text-slate-700">Total Skor</td>
+                                <td id="p0Total" class="px-4 py-4 text-center text-xl text-blue-700 bg-blue-50/50">0</td>
+                                <td id="p1Total" class="px-4 py-4 text-center text-xl text-emerald-700 bg-emerald-50/50">0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- MODAL: KONFIRMASI KELUAR -->
+    <div id="exitConfirmModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden modal-enter transform transition-all">
+            <div class="p-6 text-center">
+                <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-800 mb-2">Keluar Permainan?</h3>
+                <p class="text-slate-500 text-sm">Progress permainan saat ini akan hilang dan tidak dapat dikembalikan.</p>
+            </div>
+            <div class="bg-slate-50 p-4 flex gap-3 border-t border-slate-100">
+                <button onclick="toggleModal('exitConfirmModal')" class="flex-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 py-3 rounded-xl font-bold transition">Batal</button>
+                <button onclick="confirmExit()" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl font-bold transition shadow-md shadow-red-200">Ya, Keluar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CARA BERMAIN -->
+    <div id="howToPlayModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col modal-enter">
+            <div class="p-6 border-b flex justify-between items-center bg-blue-50 rounded-t-2xl">
+                <h2 class="text-2xl font-bold text-blue-800">Cara Bermain Yacht Dice</h2>
+                <button onclick="toggleModal('howToPlayModal')" class="text-slate-500 hover:text-slate-800 p-2">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto text-slate-700 space-y-4 text-sm sm:text-base">
+                <p><strong>Tujuan:</strong> Mendapatkan poin tertinggi dengan menggulirkan 5 dadu dan mencetak poin di 12 kategori berbeda.</p>
+                
+                <h3 class="text-lg font-bold text-slate-800 mt-4 border-b pb-1">Aturan Giliran</h3>
+                <ul class="list-disc pl-5 space-y-1">
+                    <li>Setiap pemain memiliki <strong>maksimal 3 kali kocokan</strong> per giliran.</li>
+                    <li>Setelah kocokan pertama, Anda bisa <strong>mengklik dadu untuk menahannya</strong>. Dadu yang ditahan tidak akan ikut terkocok di kocokan berikutnya.</li>
+                    <li>Setelah 3 kocokan (atau sebelumnya jika Anda puas), Anda <strong>HARUS</strong> memilih salah satu kategori di papan skor untuk mencetak poin.</li>
+                    <li>Jika hasil dadu tidak memenuhi syarat kategori yang dipilih, poin di kategori tersebut menjadi <strong>0</strong>.</li>
+                </ul>
+
+                <h3 class="text-lg font-bold text-slate-800 mt-4 border-b pb-1">Kategori Bagian Atas</h3>
+                <ul class="list-disc pl-5 space-y-1">
+                    <li><strong>Satu (1s) s/d Enam (6s):</strong> Menjumlahkan semua dadu dengan angka yang sesuai.</li>
+                    <li><strong>Bonus:</strong> Jika total nilai di Bagian Atas mencapai <strong>63 atau lebih</strong>, Anda mendapat tambahan <strong>35 poin</strong>.</li>
+                </ul>
+
+                <h3 class="text-lg font-bold text-slate-800 mt-4 border-b pb-1">Kategori Bagian Bawah</h3>
+                <ul class="list-disc pl-5 space-y-1">
+                    <li><strong>3 Kembar (3 of a Kind):</strong> Minimal 3 dadu berangka sama. Poin = Total semua 5 dadu.</li>
+                    <li><strong>4 Kembar (4 of a Kind):</strong> Minimal 4 dadu berangka sama. Poin = Total semua 5 dadu.</li>
+                    <li><strong>Full House:</strong> 3 dadu satu angka + 2 dadu angka lain. Poin = <strong>25</strong>.</li>
+                    <li><strong>Seri Kecil (Small Straight):</strong> 4 angka berurutan (contoh: 1-2-3-4). Poin = <strong>30</strong>.</li>
+                    <li><strong>Seri Besar (Large Straight):</strong> 5 angka berurutan (contoh: 2-3-4-5-6). Poin = <strong>40</strong>.</li>
+                    <li><strong>Yacht (5 Kembar):</strong> Semua 5 dadu berangka sama. Poin = <strong>50</strong>.</li>
+                    <li><strong>Total (Chance):</strong> Kombinasi apa saja. Poin = Total semua 5 dadu.</li>
+                </ul>
+            </div>
+            <div class="p-4 border-t text-center">
+                <button onclick="toggleModal('howToPlayModal')" class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-2 rounded-lg font-bold transition">Mengerti!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: GAME OVER -->
+    <div id="gameOverModal" class="fixed inset-0 bg-slate-900/70 hidden items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md text-center overflow-hidden modal-enter">
+            <div class="bg-indigo-600 p-6">
+                <h2 class="text-3xl font-extrabold text-white">Permainan Selesai!</h2>
+            </div>
+            <div class="p-8 space-y-4">
+                <h3 id="winnerText" class="text-2xl font-bold text-slate-800">Pemain 1 Menang!</h3>
+                <div class="flex justify-around items-center bg-slate-50 p-4 rounded-xl border">
+                    <div>
+                        <p id="endP1Name" class="text-sm font-semibold text-slate-500">Pemain 1</p>
+                        <p id="endP1Score" class="text-2xl font-bold text-blue-600">0</p>
+                    </div>
+                    <div class="text-slate-300 font-bold text-xl">VS</div>
+                    <div>
+                        <p id="endP2Name" class="text-sm font-semibold text-slate-500">Bot</p>
+                        <p id="endP2Score" class="text-2xl font-bold text-emerald-600">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-6 bg-slate-50 border-t flex gap-3">
+                <button onclick="goHome()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 py-3 rounded-xl font-bold transition">Menu Utama</button>
+                <button onclick="rematch()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-bold transition">Main Lagi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT LOGIKA PERMAINAN -->
+    <script>
+        // --- Konfigurasi & State ---
+        const CATEGORIES = [
+            { id: 'ones', name: 'Satu (1s)', type: 'upper' },
+            { id: 'twos', name: 'Dua (2s)', type: 'upper' },
+            { id: 'threes', name: 'Tiga (3s)', type: 'upper' },
+            { id: 'fours', name: 'Empat (4s)', type: 'upper' },
+            { id: 'fives', name: 'Lima (5s)', type: 'upper' },
+            { id: 'sixes', name: 'Enam (6s)', type: 'upper' },
+            { id: 'bonus', name: 'Bonus (>=63)', type: 'upper_bonus', isCalculated: true },
+            { id: 'threeOfAKind', name: '3 Kembar', type: 'lower' },
+            { id: 'fourOfAKind', name: '4 Kembar', type: 'lower' },
+            { id: 'fullHouse', name: 'Full House (25)', type: 'lower' },
+            { id: 'smallStraight', name: 'Seri Kecil (30)', type: 'lower' },
+            { id: 'largeStraight', name: 'Seri Besar (40)', type: 'lower' },
+            { id: 'yacht', name: 'Yacht (50)', type: 'lower' },
+            { id: 'chance', name: 'Total', type: 'lower' }
+        ];
+
+        let state = {
+            mode: 'pve', // 'pve' atau 'pvp'
+            players: [
+                { name: 'Pemain 1', isBot: false, scores: {}, upperTotal: 0, total: 0 },
+                { name: 'Bot', isBot: true, scores: {}, upperTotal: 0, total: 0 }
+            ],
+            currentPlayer: 0,
+            dice: [1, 1, 1, 1, 1],
+            held: [false, false, false, false, false],
+            rollsLeft: 3,
+            round: 1,
+            isRolling: false
+        };
+
+        // --- Inisialisasi UI ---
+        function initScoreTable() {
+            const tbody = document.getElementById('scoreTableBody');
+            tbody.innerHTML = '';
+            
+            CATEGORIES.forEach(cat => {
+                const tr = document.createElement('tr');
+                if (cat.type === 'upper_bonus') {
+                    tr.className = "bg-blue-50/50 font-semibold";
+                }
+                
+                let html = `<td class="px-4 py-2 border-r">${cat.name}</td>`;
+                
+                // P1 Col
+                html += `<td class="px-4 py-2 text-center font-semibold text-blue-700 score-cell" id="p0-${cat.id}" 
+                            ${!cat.isCalculated ? `onclick="selectScore(0, '${cat.id}')"` : ''}>-</td>`;
+                // P2 Col
+                html += `<td class="px-4 py-2 text-center font-semibold text-emerald-700 score-cell" id="p1-${cat.id}" 
+                            ${!cat.isCalculated ? `onclick="selectScore(1, '${cat.id}')"` : ''}>-</td>`;
+                
+                tr.innerHTML = html;
+                tbody.appendChild(tr);
+            });
+            renderDice();
+        }
+
+        // --- Navigasi & Setup ---
+        function startGame(mode) {
+            state.mode = mode;
+            state.players[1].name = mode === 'pve' ? 'Bot' : 'Pemain 2';
+            state.players[1].isBot = mode === 'pve';
+            
+            document.getElementById('p1Header').innerText = state.players[0].name;
+            document.getElementById('p2Header').innerText = state.players[1].name;
+            
+            resetGameData();
+            
+            document.getElementById('menuScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            document.getElementById('gameScreen').classList.add('flex');
+            
+            initScoreTable();
+            startTurn();
+        }
+
+        function resetGameData() {
+            state.players.forEach((p, index) => {
+                p.scores = {};
+                p.upperTotal = 0;
+                p.total = 0;
+                // Pastikan footer skor juga terset 0 di awal
+                document.getElementById(`p${index}Total`).innerText = '0';
+            });
+            state.currentPlayer = 0;
+            state.round = 1;
+        }
+
+        function goHome() {
+            document.getElementById('gameOverModal').classList.add('hidden');
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('flex');
+            document.getElementById('menuScreen').classList.remove('hidden');
+        }
+
+        function rematch() {
+            document.getElementById('gameOverModal').classList.add('hidden');
+            startGame(state.mode);
+        }
+
+        function resetGamePrompt() {
+            toggleModal('exitConfirmModal');
+        }
+
+        function confirmExit() {
+            toggleModal('exitConfirmModal');
+            goHome();
+        }
+
+        function toggleModal(id) {
+            const modal = document.getElementById(id);
+            if(modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        // --- Logika Dadu ---
+        function renderDice() {
+            const container = document.getElementById('diceContainer');
+            container.innerHTML = '';
+            
+            for (let i = 0; i < 5; i++) {
+                const val = state.dice[i];
+                const isHeld = state.held[i];
+                
+                const btn = document.createElement('button');
+                btn.className = `dice ${isHeld ? 'held' : ''} ${state.isRolling && !isHeld ? 'rolling' : ''}`;
+                btn.setAttribute('data-value', val);
+                btn.disabled = state.isRolling || state.rollsLeft === 3; // Gabisa hold sebelum roll pertama
+                
+                // Tambah titik dadu
+                for(let d=0; d<val; d++) {
+                    const dot = document.createElement('span');
+                    dot.className = 'dot';
+                    btn.appendChild(dot);
+                }
+
+                btn.onclick = () => toggleHold(i);
+                container.appendChild(btn);
+            }
+            
+            document.getElementById('rollsLeft').innerText = state.rollsLeft;
+        }
+
+        function toggleHold(index) {
+            // Hanya bisa hold jika bukan giliran bot dan sudah pernah ngeroll
+            if (state.players[state.currentPlayer].isBot || state.rollsLeft === 3 || state.isRolling) return;
+            state.held[index] = !state.held[index];
+            renderDice();
+        }
+
+        async function rollDice() {
+            if (state.rollsLeft <= 0 || state.isRolling) return;
+            
+            state.isRolling = true;
+            document.getElementById('rollBtn').disabled = true;
+            renderDice(); // Trigger animasi kocok
+            
+            // Efek suara/delay
+            await new Promise(resolve => setTimeout(resolve, 400));
+            
+            for (let i = 0; i < 5; i++) {
+                if (!state.held[i]) {
+                    state.dice[i] = Math.floor(Math.random() * 6) + 1;
+                }
+            }
+            
+            state.rollsLeft--;
+            state.isRolling = false;
+            
+            const btn = document.getElementById('rollBtn');
+            if (state.rollsLeft > 0 && !state.players[state.currentPlayer].isBot) {
+                btn.disabled = false;
+            }
+            
+            renderDice();
+            updatePossibleScores();
+        }
+
+        // --- Logika Penilaian (Scoring) ---
+        function countDice(diceArray) {
+            const counts = {1:0, 2:0, 3:0, 4:0, 5:0, 6:0};
+            diceArray.forEach(d => counts[d]++);
+            return counts;
+        }
+
+        function getScoreForCategory(categoryId, diceArray) {
+            const counts = countDice(diceArray);
+            const sumAll = diceArray.reduce((a, b) => a + b, 0);
+            
+            switch(categoryId) {
+                case 'ones': return counts[1] * 1;
+                case 'twos': return counts[2] * 2;
+                case 'threes': return counts[3] * 3;
+                case 'fours': return counts[4] * 4;
+                case 'fives': return counts[5] * 5;
+                case 'sixes': return counts[6] * 6;
+                case 'threeOfAKind': 
+                    return Object.values(counts).some(c => c >= 3) ? sumAll : 0;
+                case 'fourOfAKind': 
+                    return Object.values(counts).some(c => c >= 4) ? sumAll : 0;
+                case 'fullHouse': 
+                    const has3 = Object.values(counts).includes(3);
+                    const has2 = Object.values(counts).includes(2);
+                    const has5 = Object.values(counts).includes(5); // 5 of a kind valid sbg full house jg di bbrp aturan, kita allow
+                    return (has3 && has2) || has5 ? 25 : 0;
+                case 'smallStraight':
+                    const s = new Set(diceArray);
+                    if ((s.has(1)&&s.has(2)&&s.has(3)&&s.has(4)) || 
+                        (s.has(2)&&s.has(3)&&s.has(4)&&s.has(5)) || 
+                        (s.has(3)&&s.has(4)&&s.has(5)&&s.has(6))) return 30;
+                    return 0;
+                case 'largeStraight':
+                    const ls = new Set(diceArray);
+                    if ((ls.has(1)&&ls.has(2)&&ls.has(3)&&ls.has(4)&&ls.has(5)) || 
+                        (ls.has(2)&&ls.has(3)&&ls.has(4)&&ls.has(5)&&ls.has(6))) return 40;
+                    return 0;
+                case 'yacht': 
+                    return Object.values(counts).some(c => c === 5) ? 50 : 0;
+                case 'chance': 
+                    return sumAll;
+                default: return 0;
+            }
+        }
+
+        function updatePossibleScores() {
+            const pIndex = state.currentPlayer;
+            const player = state.players[pIndex];
+            
+            // Hapus highlight dari semua cell dulu
+            document.querySelectorAll('.score-cell').forEach(el => {
+                el.classList.remove('bg-yellow-100', 'text-yellow-600', 'cursor-pointer');
+                // Kembalikan ke text asli jika belum diisi
+                if(el.id.startsWith(`p${pIndex}-`) && !el.id.includes('bonus')) {
+                    const catId = el.id.split('-')[1];
+                    if (player.scores[catId] === undefined) {
+                        el.innerText = '-';
+                    }
+                }
+            });
+
+            // Jika belum roll pertama, jgn tampilkan possible score
+            if (state.rollsLeft === 3) return;
+
+            // Tampilkan possible skor hny untuk player aktif (bukan bot)
+            if (player.isBot) return;
+
+            CATEGORIES.forEach(cat => {
+                if (!cat.isCalculated && player.scores[cat.id] === undefined) {
+                    const cell = document.getElementById(`p${pIndex}-${cat.id}`);
+                    const score = getScoreForCategory(cat.id, state.dice);
+                    cell.innerText = score;
+                    cell.classList.add('bg-yellow-100', 'text-yellow-600', 'cursor-pointer');
+                }
+            });
+        }
+
+        function selectScore(playerIndex, categoryId) {
+            // Cek validasi
+            if (playerIndex !== state.currentPlayer) return;
+            if (state.rollsLeft === 3) {
+                alert("Harap kocok dadu terlebih dahulu!");
+                return;
+            }
+            if (state.players[playerIndex].scores[categoryId] !== undefined) return; // Sudah diisi
+            if (state.isRolling) return;
+            
+            // Proses scoring
+            const score = getScoreForCategory(categoryId, state.dice);
+            state.players[playerIndex].scores[categoryId] = score;
+            
+            renderScoreBoard();
+            endTurn();
+        }
+
+        function renderScoreBoard() {
+            state.players.forEach((player, pIndex) => {
+                let upperSum = 0;
+                let lowerSum = 0;
+
+                CATEGORIES.forEach(cat => {
+                    const cell = document.getElementById(`p${pIndex}-${cat.id}`);
+                    
+                    if (!cat.isCalculated) {
+                        const val = player.scores[cat.id];
+                        if (val !== undefined) {
+                            cell.innerText = val;
+                            cell.classList.remove('bg-yellow-100', 'text-yellow-600', 'cursor-pointer', 'text-blue-700', 'text-emerald-700');
+                            cell.classList.add('text-slate-800', 'font-bold');
+                            
+                            if (cat.type === 'upper') upperSum += val;
+                            if (cat.type === 'lower') lowerSum += val;
+                        } else {
+                            // Tambahan: Bersihkan sisa prediksi skor yang tidak dipilih
+                            cell.innerText = '-';
+                            cell.classList.remove('bg-yellow-100', 'text-yellow-600', 'cursor-pointer');
+                        }
+                    }
+                });
+
+                // Hitung Bonus
+                player.upperTotal = upperSum;
+                let bonus = upperSum >= 63 ? 35 : 0;
+                const bonusCell = document.getElementById(`p${pIndex}-bonus`);
+                bonusCell.innerText = `${upperSum}/63 ${bonus > 0 ? '(+35)' : ''}`;
+                
+                player.total = upperSum + bonus + lowerSum;
+                document.getElementById(`p${pIndex}Total`).innerText = player.total;
+            });
+        }
+
+        // --- Alur Giliran ---
+        function startTurn() {
+            const player = state.players[state.currentPlayer];
+            state.rollsLeft = 3;
+            state.held = [false, false, false, false, false];
+            state.dice = [1, 1, 1, 1, 1]; // Visual reset, bukan nilai asli sblm di roll
+            
+            document.getElementById('turnIndicator').innerText = player.name;
+            document.getElementById('turnIndicator').className = `text-2xl font-bold ${state.currentPlayer === 0 ? 'text-blue-600' : 'text-emerald-600'}`;
+            
+            renderDice();
+            updatePossibleScores();
+            
+            const btn = document.getElementById('rollBtn');
+            btn.disabled = false;
+            document.getElementById('botStatus').classList.add('hidden');
+
+            if (player.isBot) {
+                btn.disabled = true;
+                document.getElementById('botStatus').classList.remove('hidden');
+                setTimeout(botPlayTurn, 1000);
+            }
+        }
+
+        function endTurn() {
+            // Cek Game Over (jika round 13 dan player 2 sdh jalan)
+            if (state.currentPlayer === 1) {
+                state.round++;
+            }
+            
+            if (state.round > 13) {
+                showGameOver();
+                return;
+            }
+
+            // Ganti pemain
+            state.currentPlayer = state.currentPlayer === 0 ? 1 : 0;
+            startTurn();
+        }
+
+        function showGameOver() {
+            const p1 = state.players[0];
+            const p2 = state.players[1];
+            
+            document.getElementById('endP1Name').innerText = p1.name;
+            document.getElementById('endP1Score').innerText = p1.total;
+            document.getElementById('endP2Name').innerText = p2.name;
+            document.getElementById('endP2Score').innerText = p2.total;
+            
+            const winnerText = document.getElementById('winnerText');
+            if (p1.total > p2.total) {
+                winnerText.innerText = `${p1.name} Menang! 🎉`;
+                winnerText.className = "text-3xl font-bold text-blue-600";
+            } else if (p2.total > p1.total) {
+                winnerText.innerText = `${p2.name} Menang! 🎉`;
+                winnerText.className = "text-3xl font-bold text-emerald-600";
+            } else {
+                winnerText.innerText = "Seri! 🤝";
+                winnerText.className = "text-3xl font-bold text-slate-600";
+            }
+            
+            toggleModal('gameOverModal');
+        }
+
+        // --- LOGIKA BOT ---
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+        async function botPlayTurn() {
+            const botId = state.currentPlayer;
+            
+            // Roll 1
+            await rollDice();
+            await sleep(800);
+            
+            // Keputusan Hold 1 & Roll 2
+            botDecideHolds();
+            renderDice();
+            await sleep(600);
+            await rollDice();
+            await sleep(800);
+            
+            // Keputusan Hold 2 & Roll 3
+            botDecideHolds();
+            renderDice();
+            await sleep(600);
+            await rollDice();
+            await sleep(1000); // Lihat hasil akhir bentar
+            
+            // Pilih Kategori
+            const catId = botDecideScoreCategory();
+            selectScore(botId, catId);
+        }
+
+        function botDecideHolds() {
+            const botData = state.players[state.currentPlayer];
+            const counts = countDice(state.dice);
+            
+            // Reset hold
+            state.held = [false, false, false, false, false];
+
+            // Cek apakah punya Yacht
+            if (Object.values(counts).some(c => c === 5)) {
+                state.held = [true, true, true, true, true];
+                return;
+            }
+
+            // Cek Straight
+            const s = new Set(state.dice);
+            if (s.has(2)&&s.has(3)&&s.has(4)&&s.has(5)) {
+                // Udah 4 berurutan, hold angka2 ini
+                state.dice.forEach((d, i) => { if (d>=2 && d<=5) state.held[i] = true; });
+                return;
+            }
+            if ((s.has(1)&&s.has(2)&&s.has(3)&&s.has(4)) || (s.has(3)&&s.has(4)&&s.has(5)&&s.has(6))) {
+                // Hold small straight
+                 state.dice.forEach((d, i) => { 
+                     if (s.has(d)) {
+                         // Untuk jaga2 ada duplikat, hold 1 aja tiap angka
+                         const isAlreadyHeld = state.dice.findIndex((v, idx) => v===d && state.held[idx]) !== -1;
+                         if(!isAlreadyHeld) state.held[i] = true;
+                     }
+                 });
+                 return;
+            }
+
+            // Strategi: Hold angka yang paling banyak muncul (minimal pair)
+            let maxCount = 0;
+            let targetNum = 0;
+            for (let num = 6; num >= 1; num--) {
+                if (counts[num] > maxCount) {
+                    maxCount = counts[num];
+                    targetNum = num;
+                }
+            }
+
+            if (maxCount >= 2) {
+                state.dice.forEach((d, i) => {
+                    if (d === targetNum) state.held[i] = true;
+                });
+            } else {
+                // Jika ga ada pair, hold dadu angka gede (5 dan 6)
+                state.dice.forEach((d, i) => {
+                    if (d >= 5) state.held[i] = true;
+                });
+            }
+        }
+
+        function botDecideScoreCategory() {
+            const botData = state.players[state.currentPlayer];
+            const availableCats = CATEGORIES.filter(c => !c.isCalculated && botData.scores[c.id] === undefined);
+            
+            let bestCat = null;
+            let maxScore = -1;
+
+            // Evaluasi semua opsi yang ada nilainya > 0
+            for (let cat of availableCats) {
+                const score = getScoreForCategory(cat.id, state.dice);
+                // Prioritas khusus:
+                let weight = score;
+                if (cat.id === 'yacht' && score > 0) weight += 100;
+                if (cat.id === 'largeStraight' && score > 0) weight += 50;
+                if (cat.type === 'upper' && score > 0) {
+                    // Coba kejar upper bonus
+                    const target = cat.id === 'sixes' ? 18 : cat.id === 'fives' ? 15 : cat.id === 'fours' ? 12 : 0;
+                    if (score >= target) weight += 10; 
+                }
+
+                if (weight > maxScore) {
+                    maxScore = weight;
+                    bestCat = cat;
+                }
+            }
+
+            // Jika semua opsi kasih 0 poin (harus korban kategori)
+            if (maxScore === 0) {
+                // Korbankan dari yang paling murah
+                const sacrificeOrder = ['ones', 'twos', 'threes', 'yacht', 'chance', 'smallStraight']; 
+                // Catatan: Yacht biasa dikorbankan awal krn susah dapet kl ga niat, kecuali main pro. 
+                // Kita korbankan ones/twos/threes dulu.
+                
+                for(let sid of sacrificeOrder) {
+                    const found = availableCats.find(c => c.id === sid);
+                    if (found) return found.id;
+                }
+                // Jika gada yg ideal buat dikorbanin, korban acak
+                return availableCats[0].id;
+            }
+
+            return bestCat.id;
+        }
+
+    </script>
+</body>
+</html>
